@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLITCH: The Last Pixel</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#03030a;color:#fff;font-family:"Segoe UI",Arial,sans-serif;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#vig{position:fixed;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.7) 100%)}
+#intro,#ending{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;background:radial-gradient(ellipse at center,#1d0636,#03030a 72%);padding:24px}
+#intro h1{font-size:clamp(46px,10vw,108px);letter-spacing:clamp(5px,1.2vw,12px);text-shadow:0 0 25px #9b00ff,0 0 75px #6500ff}
+#intro .sub{color:#b8a4d9;letter-spacing:4px;margin-top:10px;font-size:clamp(12px,1.7vw,16px)}
+.desc{color:#8c82a6;max-width:560px;line-height:1.65;margin-top:14px;font-size:13px}
+button{margin-top:24px;padding:15px 32px;color:#fff;background:linear-gradient(135deg,#6f00c7,#3b0082);border:1px solid #c77dff;letter-spacing:2px;cursor:pointer;font-weight:700;box-shadow:0 0 24px rgba(155,0,255,.35)}
+button:hover{background:linear-gradient(135deg,#9900ff,#5400b8)}
+#shatterOverlay{position:fixed;inset:0;z-index:26;pointer-events:none;display:none;width:100%;height:100%}
+#shatterOverlay.active{display:block;animation:shake .9s ease-out both}
+#rgbFlash{position:fixed;inset:0;z-index:25;pointer-events:none;opacity:0;mix-blend-mode:screen;background:repeating-linear-gradient(0deg,rgba(255,0,78,.16) 0 2px,rgba(0,234,255,.12) 2px 4px,transparent 4px 8px)}
+#rgbFlash.active{animation:gl .9s ease-out forwards}
+@keyframes shake{0%{transform:translate(0,0)}15%{transform:translate(-14px,9px)}30%{transform:translate(15px,-11px)}45%{transform:translate(-11px,-7px)}65%{transform:translate(9px,8px)}100%{transform:translate(0,0)}}
+@keyframes gl{0%{opacity:0}20%{opacity:1;filter:hue-rotate(90deg)}60%{opacity:.85;filter:hue-rotate(-60deg)}100%{opacity:0}}
+#deliveryHud{display:none;position:fixed;inset:0;z-index:10;pointer-events:none}
+#deliveryTop{position:absolute;top:24px;left:50%;transform:translateX(-50%);text-align:center;background:#090714cc;border:1px solid rgba(255,189,101,.4);padding:14px 28px;min-width:min(92vw,520px)}
+#deliveryTag{font-size:11px;letter-spacing:3px;color:#ffbd65}
+#deliveryTimer{font-size:clamp(26px,4vw,38px);font-weight:800;letter-spacing:2px;margin:4px 0;color:#00eaff;font-variant-numeric:tabular-nums}
+#deliveryTimer.late{color:#ff2a5f;text-shadow:0 0 18px rgba(255,42,95,.8)}
+#deliveryPrompt{font-size:13px;color:#d6cde8;letter-spacing:1px}
+#captionBox{display:none;position:fixed;bottom:60px;left:50%;transform:translateX(-50%);z-index:15;pointer-events:none;max-width:min(90vw,700px);width:100%;background:#0a0616e6;border-left:4px solid #ff426f;padding:14px 22px;box-shadow:0 10px 35px rgba(0,0,0,.65)}
+#captionSpeaker{font-size:12px;letter-spacing:3px;font-weight:700;margin-bottom:4px}
+#captionText{font-size:clamp(15px,2.1vw,20px);line-height:1.45}
+#hud{display:none;position:fixed;inset:0;z-index:5;pointer-events:none}
+#top{display:flex;justify-content:space-between;padding:20px 24px;gap:16px;align-items:flex-start}
+.panel{width:min(280px,31vw)}
+.label{font-size:11px;letter-spacing:2.5px;color:#b8b0cc;margin:6px 0;display:flex;justify-content:space-between}
+.bar{height:13px;background:#1c192b;border:1px solid #6a6285;overflow:hidden}
+.fill{height:100%;width:100%;transition:width .1s linear}
+#playerBar{background:linear-gradient(90deg,#0088ff,#00eaff)}
+#bossBar{background:linear-gradient(90deg,#ff164e,#ff7b00)}
+#bossPanel{width:min(46%,500px);text-align:center}
+#bossName{letter-spacing:3px;font-size:clamp(13px,2vw,19px);margin:4px 0 8px;color:#ff547d;text-shadow:0 0 16px rgba(255,22,78,.5)}
+#bossPanel .bar{height:17px}
+#message{position:absolute;top:21%;left:50%;transform:translateX(-50%);text-align:center;letter-spacing:2px;font-size:clamp(13px,1.9vw,18px);text-shadow:0 0 20px #9d00ff;padding:8px 18px;background:#07051099;white-space:nowrap}
+#dodgeIndicator{position:absolute;top:27%;left:50%;transform:translateX(-50%);font-size:12px;letter-spacing:2.5px;color:#00eaff;opacity:0;transition:opacity .15s}
+#bottom{position:absolute;bottom:20px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+#abilities{display:flex;gap:8px}
+.ability{width:68px;height:66px;background:#0e0d1ce6;border:1px solid #5e567a;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;gap:4px;position:relative;overflow:hidden;letter-spacing:1px}
+.ability b{font-size:16px;color:#00eaff;z-index:2}.ability span{z-index:2;color:#d6d0e8}
+.cd{position:absolute;inset:0;background:rgba(5,4,12,.78);transform-origin:bottom;transform:scaleY(0);z-index:1}
+#hint{text-align:right;color:#b2a8cc;font-size:11px;line-height:1.75;background:#080612a8;padding:10px 14px;border:1px solid #32294d}
+#bossIntro{display:none;position:fixed;inset:0;z-index:18;align-items:center;justify-content:center;flex-direction:column;text-align:center;pointer-events:none;background:radial-gradient(circle,rgba(90,0,25,.35),transparent 70%)}
+#bossIntro h1{font-size:clamp(36px,8vw,88px);color:#ff164e;letter-spacing:6px;text-shadow:0 0 35px #ff003c}
+#bossIntro p{letter-spacing:3px;margin-top:14px;font-size:clamp(14px,2vw,20px);color:#ffd6e0}
+#ending{display:none;z-index:35;background:rgba(4,3,12,.94)}
+#ending h1{font-size:clamp(38px,8vw,72px);letter-spacing:4px}
+#ending p{max-width:600px;line-height:1.65;color:#c9c2db;margin-top:16px;font-size:15px}
+@media(max-width:650px){#top{padding:12px}.panel{width:35vw}#bottom{left:12px;right:12px;bottom:12px}#hint{font-size:9px}.ability{width:54px;height:56px}#message{white-space:normal;width:92%}}
+#bars div{position:fixed;left:0;right:0;height:0;background:#000;z-index:33;pointer-events:none;transition:height .8s}
+#bars.on div{height:11vh}#barT{top:0}#barB{bottom:0}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;z-index:36;pointer-events:none}
+#slashLine{position:fixed;left:-10%;top:47%;width:120%;height:5px;background:#fff;box-shadow:0 0 30px 10px #8cf;transform:rotate(-24deg) scaleX(0);opacity:0;z-index:37;pointer-events:none}
+#slashLine.on{animation:sl .6s ease-out forwards}
+@keyframes sl{0%{transform:rotate(-24deg) scaleX(0);opacity:1}35%{transform:rotate(-24deg) scaleX(1);opacity:1}100%{transform:rotate(-24deg) scaleX(1);opacity:0}}
+</style>
+</head>
+<body>
+<div id="vig"></div><div id="bars"><div id="barT"></div><div id="barB"></div></div><div id="flash"></div><div id="slashLine"></div>
+<div id="intro">
+  <h1>GLITCH</h1>
+  <div class="sub">THE LAST PIXEL // COSMIC DELIVERY</div>
+  <p class="desc">Доставь сырную пиццу №0001 на край реальности до истечения таймера. Если опоздаешь — берегись того, кто создал время.</p>
+  <button id="start">НАЧАТЬ ДОСТАВКУ</button>
+  <p class="desc" style="font-size:11px;letter-spacing:1px;margin-top:18px">WASD — ДВИЖЕНИЕ · SHIFT / ПРОБЕЛ / ПКМ — РЫВОК · ЛКМ — УДАР · Q — ПИЦЦА · E — УЛЬТА</p>
+</div>
+<div id="rgbFlash"></div>
+<svg id="shatterOverlay" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+  <g stroke="#fff" stroke-width="3" fill="rgba(255,22,78,0.12)">
+    <polygon points="500,500 120,0 340,0"/><polygon points="500,500 340,0 670,0"/><polygon points="500,500 670,0 1000,180"/>
+    <polygon points="500,500 1000,180 1000,620"/><polygon points="500,500 1000,620 760,1000"/><polygon points="500,500 760,1000 310,1000"/>
+    <polygon points="500,500 310,1000 0,810"/><polygon points="500,500 0,810 0,320"/><polygon points="500,500 0,320 120,0"/>
+  </g>
+  <g stroke="#00eaff" stroke-width="2" fill="none" opacity="0.85">
+    <line x1="500" y1="500" x2="80" y2="210"/><line x1="500" y1="500" x2="910" y2="90"/><line x1="500" y1="500" x2="880" y2="860"/><line x1="500" y1="500" x2="150" y2="920"/>
+    <circle cx="500" cy="500" r="95"/><circle cx="500" cy="500" r="210"/>
+  </g>
+</svg>
+<div id="deliveryHud">
+  <div id="deliveryTop">
+    <div id="deliveryTag">ЗАКАЗ №0001 // СЫРНАЯ ПИЦЦА</div>
+    <div id="deliveryTimer">00:01.5</div>
+    <div id="deliveryPrompt">Беги по мосту к светящейся двери клиента (WASD / стрелки, SHIFT — рывок)</div>
+  </div>
+</div>
+<div id="captionBox"><div id="captionSpeaker">КУРЬЕР</div><div id="captionText"></div></div>
+<div id="bossIntro"><h1>THE SAUCE GOD</h1><p>ТЫ ОПОЗДАЛ НА 3 СЕКУНДЫ. РЕАЛЬНОСТЬ РАЗБИТА.</p></div>
+<div id="hud">
+  <div id="top">
+    <div class="panel">
+      <div class="label"><span>КУРЬЕР // ПИКСЕЛЬ</span><span id="hpText">100 / 100</span></div>
+      <div class="bar"><div class="fill" id="playerBar"></div></div>
+      <div class="label"><span>ЭНЕРГИЯ</span><span id="energyText">100%</span></div>
+    </div>
+    <div id="bossPanel">
+      <div id="bossName">THE SAUCE GOD</div>
+      <div class="bar"><div class="fill" id="bossBar"></div></div>
+      <div class="label"><span id="bossHpText">1000 / 1000</span><span id="phaseText"></span></div>
+    </div>
+  </div>
+  <div id="message"></div>
+  <div id="dodgeIndicator">ИДЕАЛЬНЫЙ РЫВОК! ЗАМЕДЛЕНИЕ</div>
+  <div id="bottom">
+    <div id="abilities">
+      <div class="ability"><div class="cd" id="cdQ"></div><b>Q</b><span>ПИЦЦА</span></div>
+      <div class="ability"><div class="cd" id="cdE"></div><b>E</b><span>УЛЬТА</span></div>
+      <div class="ability"><div class="cd" id="cdShift"></div><b>SHIFT</b><span>РЫВОК</span></div>
+    </div>
+    <div id="hint">WASD — ДВИЖЕНИЕ<br>SHIFT / ПРОБЕЛ / ПКМ — РЫВОК (НЕУЯЗВИМОСТЬ)<br>ЛКМ — УДАР МЕЧОМ (ПОДХОДИ БЛИЖЕ)<br>Q — ПИЦЦА (20 ЭН.) · E — УЛЬТА (60 ЭН.)<br>M — ЗВУК ВКЛ/ВЫКЛ</div>
+  </div>
+</div>
+<div id="ending"><h1 id="endingTitle"></h1><p id="endingText"></p><button id="again">ИГРАТЬ СНОВА</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.155.0/build/three.min.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+
+const sfx = (() => {
+  let ctx = null, muted = false, mt = null, mi = 0, mm = "off";
+  const ensure = () => { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A(); } if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {}); return ctx; };
+  const tone = (f, type, d, v = .08, to = null, dl = 0) => {
+    const c = ensure(); if (!c || muted) return; const n = c.currentTime + dl, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, n); if (to) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), n + d);
+    g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0008, n + d); o.connect(g); g.connect(c.destination); o.start(n); o.stop(n + d + .01);
+  };
+  const noise = (d, v = .12, ff = 900) => {
+    const c = ensure(); if (!c || muted) return; const sz = Math.floor(c.sampleRate * d), b = c.createBuffer(1, sz, c.sampleRate), a = b.getChannelData(0);
+    for (let i = 0; i < sz; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / sz);
+    const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = ff;
+    const g = c.createGain(); g.gain.setValueAtTime(v, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + d);
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start();
+  };
+  const NOTES = [55, 55, 65.4, 55, 73.4, 55, 65.4, 49];
+  const mstep = () => {
+    if (muted || mm === "off") return; mi++;
+    const f = NOTES[(mi >> 1) % 8], boss = mm !== "calm";
+    if (mi % 2 === 0) tone(f, "sawtooth", .28, boss ? .05 : .028, f * .98);
+    if (boss && mi % 4 === 0) tone(130, "sine", .15, .12, 40);
+    if (boss && mi % 4 === 2) noise(.05, .035, 5000);
+    if (mm === "boss3") tone(f * 4, "square", .06, .012);
+    if (mm === "calm" && mi % 8 === 0) tone(f * 8, "sine", .9, .022);
+  };
+  const music = m => { mm = m; if (!mt) mt = setInterval(mstep, 160); };
+  return {
+    music,
+    toggleMute() { muted = !muted; },
+    swell() { tone(70, "sawtooth", 2.2, .09, 520); },
+    blip(k) { tone(k ? 300 : 520, "square", .06, .035, k ? 260 : 480); },
+    rumble() { noise(1.2, .12, 260); tone(50, "sine", 1.1, .1, 30); },
+    roar() { noise(1.0, .2, 700); tone(90, "sawtooth", 1.0, .13, 38); tone(140, "square", .8, .05, 50, .1); },
+    boom() { tone(100, "sine", .22, .08, 35); noise(.15, .06, 500); },
+    charge() { tone(160, "sawtooth", .9, .06, 700); },
+    hum() { tone(95 + Math.random() * 10, "sawtooth", .14, .035, 85); },
+    win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, "triangle", .35, .08, null, i * .14)); },
+    lose() { [330, 262, 196, 131].forEach((f, i) => tone(f, "sawtooth", .4, .07, f * .8, i * .2)); },
+    step() { tone(135 + Math.random() * 25, "triangle", .055, .035, 70); },
+    dodge(p) { tone(p ? 540 : 320, "sawtooth", .18, .07, p ? 980 : 140); },
+    slash() { noise(.11, .09, 1600); tone(260, "triangle", .09, .06, 95); },
+    pizza() { tone(440, "square", .12, .05, 680); },
+    hitBoss() { tone(150, "sawtooth", .16, .08, 55); noise(.1, .08, 700); },
+    hitPlayer() { tone(110, "sawtooth", .25, .11, 38); noise(.22, .14, 520); },
+    warn() { tone(620, "sine", .11, .05, 740); },
+    shatter() { noise(.55, .22, 1800); tone(180, "sawtooth", .5, .12, 32); tone(95, "square", .45, .09, 28, .08); },
+    ult() { tone(220, "sawtooth", .45, .09, 880); noise(.35, .12, 2200); }
+  };
+})();
+
+let booted = false;
+$("start").addEventListener("click", () => {
+  if (booted) return;
+  if (!window.THREE) { $("intro").querySelector(".desc").textContent = "Ошибка: Three.js не загрузился. Нужен интернет (CDN). Обнови страницу."; return; }
+  booted = true; $("intro").style.display = "none";
+  try { initGame(); } catch (err) { console.error(err); booted = false; $("intro").style.display = "flex"; $("intro").querySelector(".desc").textContent = "Ошибка запуска: " + err.message; }
+});
+
+function initGame() {
+  const THREE = window.THREE;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x070514);
+  scene.fog = new THREE.FogExp2(0x0a061c, 0.008);
+  const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 400);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+  document.body.appendChild(renderer.domElement);
+
+  const mat = (color, emissive = 0, metalness = .2, roughness = .6) => new THREE.MeshStandardMaterial({ color, emissive, metalness, roughness });
+
+  // ---- Свет и тени ----
+  scene.add(new THREE.HemisphereLight(0x8888ff, 0x190926, 1.2));
+  const sun = new THREE.DirectionalLight(0xd0c6ff, 2.6);
+  sun.position.set(-14, 30, 16);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc2 = sun.shadow.camera; sc2.left = -36; sc2.right = 36; sc2.top = 36; sc2.bottom = -36; sc2.near = 1; sc2.far = 100;
+  sun.shadow.bias = -0.0004; sun.shadow.radius = 4;
+  scene.add(sun);
+  const redLight = new THREE.PointLight(0xff003c, 0, 60); redLight.position.set(0, 13, -12); scene.add(redLight);
+  const blueLight = new THREE.PointLight(0x00eaff, 35, 35); blueLight.position.set(8, 7, 10); scene.add(blueLight);
+  const bhLight = new THREE.PointLight(0xff8a2a, 120, 160); bhLight.position.set(-30, 22, -50); scene.add(bhLight);
+
+  // ---- Звёзды и планеты ----
+  const sp = [];
+  for (let i = 0; i < 1400; i++) sp.push((Math.random() - .5) * 260, Math.random() * 120 - 15, (Math.random() - .5) * 260);
+  const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+  const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xc4c4ff, size: .22, fog: false }));
+  scene.add(stars);
+  const bgPlanets = [];
+  for (let i = 0; i < 5; i++) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(2.4 + Math.random() * 3.2, 18, 14), mat([0x2d135c, 0x163469, 0x59183c][i % 3], [0x14002b, 0x00153d, 0x260014][i % 3]));
+    const a = (i / 5) * Math.PI * 2 + 1;
+    p.position.set(Math.cos(a) * 80, 12 + Math.random() * 22, Math.sin(a) * 80);
+    scene.add(p); bgPlanets.push(p);
+  }
+
+  // ---- ЧЁРНАЯ ДЫРА ----
+  const bh = new THREE.Group();
+  bh.position.set(-62, 30, -110);
+  scene.add(bh);
+  bh.add(new THREE.Mesh(new THREE.SphereGeometry(6.4, 48, 32), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false })));
+  const diskMat = new THREE.ShaderMaterial({
+    uniforms: { t: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: "uniform float t;varying vec3 vP;void main(){float r=length(vP.xy);float a=atan(vP.y,vP.x);float k=smoothstep(6.9,8.,r)*(1.-smoothstep(9.,19.,r));float s=.55+.45*sin(a*16.+r*2.-t*3.)*sin(a*5.-t*1.7+r);float dop=.55+.45*cos(a-.7);vec3 c=mix(vec3(1.,.95,.82),vec3(1.,.32,.04),smoothstep(7.,17.,r));gl_FragColor=vec4(c*k*(s+.35)*dop*2.4,k);}"
+  });
+  const disk = new THREE.Mesh(new THREE.RingGeometry(6.8, 19, 128, 1), diskMat);
+  disk.rotation.set(1.38, 0, -.28);
+  bh.add(disk);
+  // Эффект гравитационной линзы: яркое кольцо и дуга над/под дырой
+  const lc = document.createElement("canvas"); lc.width = lc.height = 512;
+  const lg = lc.getContext("2d");
+  lg.translate(256, 256);
+  for (const [ry, w, al] of [[1, 5, .95], [1.18, 14, .35], [1.5, 26, .14]]) {
+    lg.strokeStyle = `rgba(255,${200 - ry * 30 | 0},120,${al})`; lg.lineWidth = w; lg.shadowColor = "#ff8a2a"; lg.shadowBlur = 20;
+    lg.beginPath(); lg.ellipse(0, 0, 120, 120 * ry, 0, 0, 7); lg.stroke();
+  }
+  const lens = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(lc), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+  lens.scale.set(60, 60, 1); lens.position.z = 1;
+  bh.add(lens);
+
+  // ---- ЛОКАЦИЯ 1: МОСТ ----
+  const deliveryGroup = new THREE.Group(); scene.add(deliveryGroup);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(8.5, .7, 56), mat(0x16172b, 0x090418, .5, .45));
+  deck.position.set(0, -.35, -14); deck.receiveShadow = true; deliveryGroup.add(deck);
+  const line = new THREE.Mesh(new THREE.BoxGeometry(.22, .04, 54), new THREE.MeshBasicMaterial({ color: 0x00eaff })); line.position.set(0, .02, -14); deliveryGroup.add(line);
+  for (let z = 10; z >= -38; z -= 6) for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(.25, 2.2, .25), mat(0x282147, 0x1b0042)); post.position.set(side * 4.05, 1.1, z); post.castShadow = true; deliveryGroup.add(post);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 10), new THREE.MeshBasicMaterial({ color: side < 0 ? 0xffbd65 : 0x00eaff })); lamp.position.set(side * 4.05, 2.3, z); deliveryGroup.add(lamp);
+  }
+  const doorGroup = new THREE.Group(); doorGroup.position.set(0, 0, -38.5);
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 5.2, .7), mat(0x2c123d, 0x450059, .6, .3)); doorFrame.position.y = 2.6; doorFrame.castShadow = true;
+  const doorGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.3), new THREE.MeshBasicMaterial({ color: 0xffbd65, side: THREE.DoubleSide })); doorGlow.position.set(0, 2.35, .38);
+  const doorRing = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.45, 32), new THREE.MeshBasicMaterial({ color: 0xff426f, side: THREE.DoubleSide })); doorRing.position.set(0, .06, .5); doorRing.rotation.x = -Math.PI / 2;
+  doorGroup.add(doorFrame, doorGlow, doorRing); deliveryGroup.add(doorGroup);
+
+  // ---- ЛОКАЦИЯ 2: АРЕНА ----
+  const arenaGroup = new THREE.Group(); arenaGroup.visible = false; scene.add(arenaGroup);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(26, 64), mat(0x111122, 0x120026, .7, .35)); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; arenaGroup.add(floor);
+  const grid = new THREE.GridHelper(52, 52, 0x7615cc, 0x2c224d); grid.position.y = .025; arenaGroup.add(grid);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(17.5, .14, 10, 96), new THREE.MeshBasicMaterial({ color: 0x8a00ff })); ring.rotation.x = Math.PI / 2; ring.position.y = .12; arenaGroup.add(ring);
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * Math.PI * 2, r = 19 + Math.random() * 9;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.55 + Math.random() * 1.55), mat(0x221133));
+    rock.position.set(Math.cos(a) * r, Math.random() * 2.2 - .5, Math.sin(a) * r); rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); rock.castShadow = true; rock.receiveShadow = true; arenaGroup.add(rock);
+  }
+
+  // ---- ИГРОК ----
+  const player = new THREE.Group(); scene.add(player);
+  const pBody = new THREE.Mesh(new THREE.CapsuleGeometry(.42, .9, 6, 12), mat(0x161d3a, 0x001d5c, .7, .25)); pBody.position.y = 1; pBody.castShadow = true; player.add(pBody);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.34, 16, 12), mat(0xf0b58b, 0, 0, .85)); head.position.y = 1.83; head.castShadow = true; player.add(head);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.39, .34, .18, 16), mat(0xff8b24, 0x6b2600, .1, .7)); cap.position.y = 2.13; player.add(cap);
+  const brim = new THREE.Mesh(new THREE.BoxGeometry(.52, .06, .3), mat(0xffb347)); brim.position.set(0, 2.08, -.25); player.add(brim);
+  const box = new THREE.Group();
+  const bb = new THREE.Mesh(new THREE.BoxGeometry(.68, .14, .68), mat(0xe69a38, 0x3b1800, .1, .8));
+  const bt = new THREE.Mesh(new THREE.BoxGeometry(.7, .06, .7), mat(0xffb84d, 0x4a1e00, .1, .75)); bt.position.y = .09;
+  const bs = new THREE.Mesh(new THREE.BoxGeometry(.71, .07, .16), mat(0xd92638)); bs.position.y = .09;
+  box.add(bb, bt, bs); box.position.set(0, 1.28, -.58); player.add(box);
+  const bag = new THREE.Mesh(new THREE.BoxGeometry(.72, .78, .34), mat(0xb64b19, 0x351000, .15, .8)); bag.position.set(0, 1.15, .42); bag.castShadow = true; bag.visible = false; player.add(bag);
+  const pGlow = new THREE.Mesh(new THREE.SphereGeometry(.15, 10, 10), new THREE.MeshStandardMaterial({ color: 0x00eaff, emissive: 0x00cfff, emissiveIntensity: 1.5 })); pGlow.position.set(0, 1.65, -.1); player.add(pGlow);
+  const sword = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.65, .14), mat(0x00eaff, 0x00cfff, .85, .1)); sword.position.set(.68, 1.05, -.25); sword.rotation.x = -Math.PI / 2.6; sword.visible = false; player.add(sword);
+  const swordLight = new THREE.PointLight(0x00eaff, 6, 9); sword.add(swordLight);
+
+  // ---- БОСС ----
+  const boss = new THREE.Group(); boss.visible = false; boss.position.set(0, 0, -18); boss.scale.setScalar(2); scene.add(boss);
+  const bDark = mat(0x190922, 0x46001e, .6, .3), bArm = mat(0x361033, 0x910030, .8, .25), bCore = mat(0xff164e, 0xff002b, .4, .15), bGold = mat(0x995218, 0x8f2900, .8, .25), bTooth = mat(0xe8e0d0, 0x222222, .1, .5);
+  const bs2 = (p, x, y, z, sx, sy, sz, m) => { const s = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), m); s.position.set(x, y, z); s.scale.set(sx, sy, sz); s.castShadow = true; p.add(s); return s; };
+  bs2(boss, 0, 8, 0, 2.1, 3.5, 1.25, bDark); bs2(boss, 0, 9, 1, 1.5, 2, .5, bArm); bs2(boss, 0, 8.5, 1.52, .7, 1.4, .18, bCore);
+  bs2(boss, 0, 12, 0, 1.55, 1.7, 1.3, bDark); bs2(boss, 0, 12.1, 1.05, .85, .6, .4, bArm);
+  const eyes = [];
+  for (const x of [-.65, .65]) eyes.push(bs2(boss, x, 12.3, 1.42, .34, .26, .2, bCore));
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(2.2, .18, .3), bDark); brow.position.set(0, 12.75, 1.45); boss.add(brow);
+  for (let i = -5; i <= 5; i++) { // клыки
+    const t = new THREE.Mesh(new THREE.ConeGeometry(.09, .5 + (i % 2 ? .15 : 0), 6), bTooth);
+    t.position.set(i * .15, 11.35, 1.3); t.rotation.x = Math.PI; boss.add(t);
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2, h = new THREE.Mesh(new THREE.ConeGeometry(.25, 2.2, 7), bGold);
+    h.position.set(Math.cos(a) * 1.25, 13.4, Math.sin(a) * .8); h.rotation.z = -Math.cos(a) * .5; h.castShadow = true; boss.add(h);
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) { // шипы на плечах
+    const sp2 = new THREE.Mesh(new THREE.ConeGeometry(.3, 1.6, 6), bGold); sp2.position.set(side * (2.2 + i * .35), 10.7 + i * .3, 0); sp2.rotation.z = -side * (1.1 + i * .15); sp2.castShadow = true; boss.add(sp2);
+  }
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group(); arm.position.set(side * 2, 10, 0); boss.add(arm);
+    bs2(arm, side * .9, -1, 0, .8, 1.7, .8, bDark); bs2(arm, side * 1.8, -2.6, .1, .65, 1.5, .65, bArm); bs2(arm, side * 2, -4, .3, .9, .85, .9, bDark);
+    for (let i = 0; i < 3; i++) bs2(arm, side * (1.5 + i * .35), -4.6, -.1, .2, .9, .2, bGold);
+    arms.push(arm);
+  }
+  const planets = [];
+  [0x661645, 0x1b3380, 0x805a1e].forEach((col, i) => {
+    const g = new THREE.Group(), r = 2.6 + i * .5;
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 22, 16), mat(col, col, .6, .55)));
+    const au = new THREE.Mesh(new THREE.TorusGeometry(r * 1.3, .06, 7, 48), new THREE.MeshBasicMaterial({ color: 0xff164e })); au.rotation.x = .8; g.add(au);
+    g.position.set((i - 1) * 3.7, 16 + i * 3.5, -1); boss.add(g); planets.push(g);
+  });
+  const bossAura = new THREE.PointLight(0xff003c, 85, 40); bossAura.position.set(0, 10, 1); boss.add(bossAura);
+
+  // ---- СОСТОЯНИЕ ----
+  let mode = "delivery"; // delivery | talk | shattering | boss | ended
+  let deliveryTime = 1.5, stepT = 0, shatterElapsed = 0, talkT = 0, talkI = -1;
+  let hp = 100, energy = 100, attackCD = 0, dashCD = 0, blastCD = 0, ultCD = 0;
+  const CD_ATTACK = .38, CD_DASH = .9, CD_BLAST = 1.35, CD_ULT = 10;
+  let phase = 1, bossHP = 1000; const maxBossHP = 1000;
+  let invincible = 0, shake = 0, slowmo = 1, slowmoT = 0, mouseDown = false;
+  let dashT = 0; const dashDir = new THREE.Vector3();
+  let cycle = "idle", cycleT = 1.6, attackType = 0, attackCounter = 0;
+  const tele = [], waves = [], beams = [], particles = [], keys = Object.create(null);
+  let last = performance.now();
+  const phaseNames = ["ФАЗА I // КЕТЧУПОВАЯ ЛУНА", "ФАЗА II // ГОРЧИЧНАЯ ТУМАННОСТЬ", "ФАЗА III // МАЙОНЕЗНОЕ ЯДРО"];
+  const TALK = [
+    ["КУРЬЕР", "#ffbd65", "Ваш заказ! Сырная пицца, ещё тёплая."],
+    ["КЛИЕНТ", "#ff426f", "Ты опоздал. На три секунды."],
+    ["КУРЬЕР", "#ffbd65", "Это же всего три секунды..."],
+    ["КЛИЕНТ", "#ff2a5f", "Три секунды — вечность для соуса. Я — БОГ СОУСА!"]
+  ];
+  const SEQ1 = [0, 1, 4, 2], SEQ2 = [0, 5, 1, 4, 3, 2, 5];
+
+  // ---- Осколки разбитого экрана (2D) ----
+  const shCanvas = document.createElement("canvas");
+  shCanvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:27;pointer-events:none";
+  document.body.appendChild(shCanvas);
+  const sctx = shCanvas.getContext("2d");
+  let pieces = [], snapImg = null;
+  function shatterScreen() {
+    const w = shCanvas.width = innerWidth, h = shCanvas.height = innerHeight;
+    renderer.render(scene, camera);
+    snapImg = document.createElement("canvas"); snapImg.width = w; snapImg.height = h; snapImg.getContext("2d").drawImage(renderer.domElement, 0, 0, w, h);
+    const C = 12, Rw = 8, V = [];
+    for (let j = 0; j <= Rw; j++) { V[j] = []; for (let i = 0; i <= C; i++) V[j][i] = [i * w / C + (i && i < C ? (Math.random() - .5) * w / C * .7 : 0), j * h / Rw + (j && j < Rw ? (Math.random() - .5) * h / Rw * .7 : 0)]; }
+    pieces = [];
+    for (let j = 0; j < Rw; j++) for (let i = 0; i < C; i++) {
+      const a = V[j][i], b = V[j][i + 1], c = V[j + 1][i + 1], d = V[j + 1][i];
+      for (const t of Math.random() < .5 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]) {
+        const cx = (t[0][0] + t[1][0] + t[2][0]) / 3, cy = (t[0][1] + t[1][1] + t[2][1]) / 3;
+        pieces.push({ t, cx, cy, ox: 0, oy: 0, vx: (cx - w / 2) * .12 * Math.random(), vy: -Math.random() * 90, r: 0, vr: (Math.random() - .5) * 4, dl: Math.hypot(cx - w / 2, cy - h / 2) / Math.max(w, h) * 1.1 + Math.random() * .25, age: 0 });
+      }
+    }
+  }
+  function updateShards(dt) {
+    sctx.clearRect(0, 0, shCanvas.width, shCanvas.height);
+    if (!pieces.length) return;
+    let alive = 0;
+    for (const p of pieces) {
+      p.age += dt;
+      if (p.age > p.dl) { p.vy += 1100 * dt; p.ox += p.vx * dt; p.oy += p.vy * dt; p.r += p.vr * dt; }
+      if (p.oy > shCanvas.height + 150) continue;
+      alive++;
+      sctx.save(); sctx.translate(p.cx + p.ox, p.cy + p.oy); sctx.rotate(p.r); sctx.translate(-p.cx, -p.cy);
+      sctx.beginPath(); sctx.moveTo(...p.t[0]); sctx.lineTo(...p.t[1]); sctx.lineTo(...p.t[2]); sctx.closePath(); sctx.clip();
+      sctx.drawImage(snapImg, 0, 0); sctx.strokeStyle = "rgba(255,255,255,.75)"; sctx.lineWidth = 2; sctx.stroke(); sctx.restore();
+    }
+    if (!alive) pieces = [];
+  }
+
+  // ---- Утилиты ----
+  function setCaption(sp3, color, text) { $("captionSpeaker").textContent = sp3; $("captionSpeaker").style.color = color; $("captionText").textContent = text; }
+  function setMessage(s, color = "#fff") { $("message").textContent = s; $("message").style.color = color; }
+  function updateHUD() {
+    $("playerBar").style.width = Math.max(0, hp) + "%"; $("hpText").textContent = Math.ceil(hp) + " / 100";
+    $("bossBar").style.width = Math.max(0, bossHP / maxBossHP * 100) + "%"; $("bossHpText").textContent = Math.ceil(bossHP) + " / " + maxBossHP;
+    $("energyText").textContent = Math.floor(energy) + "%"; $("phaseText").textContent = phaseNames[phase - 1];
+  }
+  function burst(pos, color, count = 18, power = 7) {
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(.06 + Math.random() * .07, 6, 6), new THREE.MeshBasicMaterial({ color, transparent: true }));
+      m.position.copy(pos); scene.add(m);
+      particles.push({ mesh: m, velocity: new THREE.Vector3((Math.random() - .5) * power, Math.random() * power + 1.5, (Math.random() - .5) * power), life: .65 + Math.random() * .5 });
+    }
+  }
+  function dispose(m) { scene.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }
+  function clearHazards() {
+    tele.forEach(t => scene.remove(t.group)); tele.length = 0;
+    waves.forEach(w => dispose(w.mesh)); waves.length = 0;
+    beams.forEach(b => dispose(b.mesh)); beams.length = 0;
+  }
+  function clearParticles() { particles.forEach(p => dispose(p.mesh)); particles.length = 0; }
+
+  function resetToDelivery() {
+    sfx.music("calm"); mode = "delivery"; deliveryTime = 1.5; shatterElapsed = 0; talkT = 0; talkI = -1;
+    pieces = []; sctx.clearRect(0, 0, shCanvas.width, shCanvas.height);
+    clearHazards(); clearParticles(); resetFinale();
+    player.position.set(0, 0, 8); player.rotation.set(0, 0, 0);
+    box.visible = true; bag.visible = false; sword.visible = false;
+    deliveryGroup.visible = true; arenaGroup.visible = false; boss.visible = false;
+    doorGlow.material.color.setHex(0xffbd65);
+    redLight.intensity = 0; redLight.position.set(0, 13, -12);
+    scene.background = new THREE.Color(0x070514); scene.fog = new THREE.FogExp2(0x0a061c, .008);
+    hp = 100; energy = 100; phase = 1; bossHP = maxBossHP;
+    attackCD = dashCD = blastCD = ultCD = invincible = shake = slowmoT = dashT = 0; slowmo = 1;
+    cycle = "idle"; cycleT = 1.6; attackCounter = 0; boss.scale.setScalar(2);
+    $("ending").style.display = "none"; $("hud").style.display = "none"; $("bossIntro").style.display = "none";
+    $("shatterOverlay").classList.remove("active"); $("rgbFlash").classList.remove("active");
+    $("deliveryHud").style.display = "block"; $("captionBox").style.display = "block";
+    $("deliveryTimer").classList.remove("late"); $("deliveryPrompt").textContent = "Беги по мосту к светящейся двери клиента (WASD, SHIFT — рывок)";
+    $("bossName").textContent = "THE SAUCE GOD";
+    setCaption("КУРЬЕР", "#ffbd65", "Заказ №0001: одна сырная пицца на край реальности. Нужно успеть!");
+    updateHUD();
+  }
+
+  // ---- Сюжет: доставка, разговор, разрушение экрана ----
+  function startTalk() {
+    mode = "talk"; talkT = 0; talkI = -1; player.rotation.y = Math.PI; sfx.rumble();
+    $("deliveryTimer").textContent = "+00:03.0"; $("deliveryTimer").classList.add("late");
+    $("deliveryPrompt").textContent = "Заказ доставлен с опозданием на 3 секунды";
+    redLight.position.set(0, 4, -33);
+  }
+  function updateTalk(dt) {
+    talkT += dt;
+    const i = Math.min(TALK.length - 1, Math.floor(talkT / 2.4));
+    if (i !== talkI) { talkI = i; setCaption(...TALK[i]); sfx.blip(i % 2); if (i >= 3) sfx.rumble(); }
+    if (i >= 2) {
+      const k = Math.min(1, (talkT - 4.8) / 2.4);
+      doorGlow.material.color.setHex(0xffbd65).lerp(new THREE.Color(0xff0020), k);
+      redLight.intensity = k * 140; shake = Math.max(shake, k * .35);
+    }
+    if (talkT > TALK.length * 2.4 + .3) triggerRealityBreak();
+  }
+  function triggerRealityBreak() {
+    if (mode === "shattering" || mode === "boss") return;
+    mode = "shattering"; shatterElapsed = 0; sfx.shatter(); shake = 1.2;
+    $("deliveryHud").style.display = "none"; $("captionBox").style.display = "none";
+    for (const id of ["shatterOverlay", "rgbFlash"]) { const e = $(id); e.classList.remove("active"); void e.offsetWidth; e.classList.add("active"); }
+  }
+  function updateShattering(dt) {
+    shatterElapsed += dt;
+    if (shatterElapsed >= .9) {
+      $("shatterOverlay").classList.remove("active");
+      shatterScreen();      // снимок текущего кадра -> осколки падают
+      enterBossArena();     // а за ними уже арена босса
+    }
+  }
+  function enterBossArena() {
+    mode = "boss";
+    deliveryGroup.visible = false; arenaGroup.visible = true; boss.visible = true;
+    box.visible = false; bag.visible = true; sword.visible = true;
+    player.position.set(0, 0, 10); player.rotation.set(0, 0, 0);
+    redLight.position.set(0, 13, -14); redLight.intensity = 110;
+    scene.background = new THREE.Color(0x04030c); scene.fog = new THREE.FogExp2(0x090517, .0085);
+    $("hud").style.display = "block"; $("bossIntro").style.display = "flex"; sfx.roar(); sfx.music("boss");
+    setTimeout(() => { $("bossIntro").style.display = "none"; }, 2800);
+    shake = 1.4; cycle = "idle"; cycleT = 2.6;
+    setMessage("УВОРАЧИВАЙСЯ РЫВКОМ И БЕЙ БОССА!", "#00eaff"); updateHUD();
+  }
+
+  // ---- Бой ----
+  function endGame(win) {
+    if (mode === "ended") return; mode = "ended"; clearHazards(); sfx.music("off"); win ? sfx.win() : sfx.lose();
+    $("ending").style.display = "flex";
+    $("endingTitle").textContent = win ? "ПОБЕДА!" : "ПОРАЖЕНИЕ"; $("endingTitle").style.color = win ? "#00eaff" : "#ff164e";
+    $("endingText").textContent = win ? "Бог Соуса рассыпался на пиксели! Пицца доставлена, а законы физики снова работают." : "Соус поглотил реальность. Смотри на красные зоны и жми SHIFT / ПРОБЕЛ / ПКМ — рывок даёт неуязвимость.";
+  }
+  function damagePlayer(a) {
+    if (invincible > 0 || mode !== "boss") return;
+    hp = Math.max(0, hp - a); invincible = .85; shake = .75; sfx.hitPlayer();
+    burst(player.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xff164e, 14, 5.5); updateHUD();
+    if (hp <= 0) endGame(false);
+  }
+  function damageBoss(a) {
+    if (mode !== "boss") return;
+    bossHP = Math.max(0, bossHP - a); shake = Math.max(shake, .24); sfx.hitBoss();
+    burst(boss.position.clone().add(new THREE.Vector3(0, 11, 2)), 0xff164e, 12, 5.5); updateHUD();
+    if (bossHP <= 0) { startFinale(); return; }
+    if (bossHP <= maxBossHP * .66 && phase === 1) changePhase(2); else if (bossHP <= maxBossHP * .32 && phase === 2) changePhase(3);
+  }
+  function changePhase(n) {
+    phase = n; shake = 1.2; sfx.shatter(); sfx.roar(); sfx.music(n === 3 ? "boss3" : "boss"); burst(boss.position.clone().add(new THREE.Vector3(0, 13, 1)), 0xff003c, 45, 10);
+    setMessage(n === 2 ? "ФАЗА II: ЛУЧИ И ДОЖДЬ!" : "ФАЗА III: АПОКАЛИПСИС СОУСА!", "#ff4b6b");
+    $("bossName").textContent = n === 2 ? "THE SAUCE GOD // ЯРОСТЬ" : "THE SAUCE GOD // АПОКАЛИПСИС"; updateHUD();
+  }
+  function attack() {
+    if (attackCD > 0 || mode !== "boss") return;
+    attackCD = CD_ATTACK; sfx.slash(); sword.rotation.x = -1.65; sword.rotation.z = -.6;
+    setTimeout(() => { sword.rotation.x = -Math.PI / 2.6; sword.rotation.z = 0; }, 130);
+    if (player.position.distanceTo(new THREE.Vector3(boss.position.x, 0, boss.position.z + 2.5)) < 13) damageBoss(32);
+    else setMessage("ПОДОЙДИ БЛИЖЕ К БОССУ ДЛЯ УДАРА МЕЧОМ!", "#ffbd65");
+  }
+  function throwPizza() {
+    if (blastCD > 0 || energy < 20 || mode !== "boss") return;
+    blastCD = CD_BLAST; energy -= 20; sfx.pizza(); updateHUD();
+    const pz = new THREE.Group();
+    const cr = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .14, 24), mat(0xd88932, 0x4a1c00, .1, .8));
+    const ch = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, .15, 24), mat(0xffd45c, 0x7a3c00, .05, .55)); ch.position.y = .04; pz.add(cr, ch);
+    for (let i = 0; i < 6; i++) { const pp = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .03, 12), mat(0xb52b24)); const a = i / 6 * Math.PI * 2; pp.position.set(Math.cos(a) * .28, .12, Math.sin(a) * .28); pz.add(pp); }
+    pz.position.copy(player.position).add(new THREE.Vector3(0, 1.8, -.8)); scene.add(pz);
+    let life = 1.8;
+    const target = () => boss.position.clone().add(new THREE.Vector3(0, 11, 2));
+    (function stepPizza() {
+      if (mode !== "boss" || life <= 0) { scene.remove(pz); return; }
+      pz.position.addScaledVector(target().sub(pz.position).normalize(), .85); pz.rotation.y += .25; pz.rotation.x += .12; life -= .016;
+      if (pz.position.distanceTo(target()) < 7) { damageBoss(75); burst(pz.position, 0xffc45c, 26, 7); scene.remove(pz); return; }
+      requestAnimationFrame(stepPizza);
+    })();
+  }
+  function ultimate() {
+    if (ultCD > 0 || energy < 60 || mode !== "boss") return;
+    ultCD = CD_ULT; energy -= 60; slowmo = .35; slowmoT = .85; shake = 1.4; sfx.ult();
+    setMessage("РАЗРЫВ РЕАЛЬНОСТИ! -150 HP", "#d580ff");
+    burst(player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xa000ff, 65, 12); damageBoss(150); updateHUD();
+  }
+  function inTele(t) {
+    if (t.type === "circle") return Math.hypot(player.position.x - t.x, player.position.z - t.z) <= t.radius;
+    return Math.abs(player.position.x - t.x) <= t.width * .5;
+  }
+  function doDash() {
+    if (dashCD > 0 || mode === "shattering" || mode === "ended" || mode === "talk" || mode === "finale") return;
+    dashCD = CD_DASH; invincible = Math.max(invincible, .55);
+    const near = tele.some(inTele) || waves.length > 0 || beams.length > 0;
+    const mv = new THREE.Vector3();
+    if (keys.KeyW || keys.ArrowUp) mv.z -= 1; if (keys.KeyS || keys.ArrowDown) mv.z += 1;
+    if (keys.KeyD || keys.ArrowRight) mv.x += 1; if (keys.KeyA || keys.ArrowLeft) mv.x -= 1;
+    if (mv.lengthSq() === 0) mv.set(0, 0, -1);
+    dashDir.copy(mv.normalize()); dashT = .18;
+    if (mode === "boss" && near) {
+      slowmo = .4; slowmoT = .5; energy = Math.min(100, energy + 12); sfx.dodge(true);
+      $("dodgeIndicator").style.opacity = "1"; setTimeout(() => { $("dodgeIndicator").style.opacity = "0"; }, 700); updateHUD();
+    } else sfx.dodge(false);
+  }
+
+  // ---- Атаки босса ----
+  function spawnCircle(x, z, radius, duration) {
+    const g = new THREE.Group(); g.position.set(x, .05, z);
+    const bd = new THREE.Mesh(new THREE.RingGeometry(radius - .14, radius, 40), new THREE.MeshBasicMaterial({ color: 0xff174f, side: THREE.DoubleSide }));
+    const bgm = new THREE.Mesh(new THREE.CircleGeometry(radius, 40), new THREE.MeshBasicMaterial({ color: 0xff174f, transparent: true, opacity: .16, side: THREE.DoubleSide }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(.1, 40), new THREE.MeshBasicMaterial({ color: 0xff3b6b, transparent: true, opacity: .42, side: THREE.DoubleSide }));
+    [bd, bgm, fill].forEach(m => { m.rotation.x = -Math.PI / 2; }); fill.position.y = .01;
+    g.add(bgm, fill, bd); scene.add(g);
+    tele.push({ type: "circle", group: g, fill, x, z, radius, elapsed: 0, duration });
+  }
+  function spawnLane(x, width, length, duration) {
+    const g = new THREE.Group(); g.position.set(x, .06, -1);
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(width, length), new THREE.MeshBasicMaterial({ color: 0xff174f, transparent: true, opacity: .2, side: THREE.DoubleSide }));
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(.1, length), new THREE.MeshBasicMaterial({ color: 0xff2a5f, transparent: true, opacity: .5, side: THREE.DoubleSide }));
+    o.rotation.x = f.rotation.x = -Math.PI / 2; f.position.y = .01; g.add(o, f); scene.add(g);
+    tele.push({ type: "lane", group: g, fill: f, x, z: -1, width, length, elapsed: 0, duration });
+  }
+  function spawnWave(maxR, speed, dmg) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(.65, 1.15, 56), new THREE.MeshBasicMaterial({ color: 0xc26bff, transparent: true, opacity: .95, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.position.set(0, .14, boss.position.z + 4); scene.add(m);
+    waves.push({ mesh: m, x: 0, z: boss.position.z + 4, radius: .9, maxR, speed, dmg, hit: false });
+  }
+  function spawnBeam(angleOffset, dir) {
+    sfx.charge(); const geo = new THREE.BoxGeometry(1.3, 1, 40); geo.translate(0, 0, 20);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff174f, transparent: true, opacity: .25 }));
+    m.position.set(boss.position.x, .6, boss.position.z + 2);
+    const ry = Math.atan2(player.position.x - m.position.x, player.position.z - m.position.z) + angleOffset;
+    m.rotation.y = ry; scene.add(m); beams.push({ mesh: m, ry, speed: dir * (phase === 3 ? .5 : .36), t: 0, hum: 0, prompt: false });
+  }
+  function startBossAttack() {
+    const seq = phase >= 2 ? SEQ2 : SEQ1;
+    attackType = seq[attackCounter++ % seq.length];
+    cycle = "telegraph";
+    const td = phase === 3 ? 1.15 : phase === 2 ? 1.3 : 1.5; cycleT = td; sfx.warn();
+    const px = player.position.x, pz = player.position.z;
+    if (attackType === 0) {
+      spawnCircle(THREE.MathUtils.clamp(px, -12, 12), THREE.MathUtils.clamp(pz, -8, 12), 4.4, td); arms[1].rotation.x = -.9;
+      setMessage("КРАСНЫЙ КРУГ! ВЫЙДИ ИЗ ЗОНЫ!", "#ffcf4a");
+    } else if (attackType === 1) {
+      spawnLane(THREE.MathUtils.clamp(px, -11, 11), 3.4, 36, td); arms[0].rotation.x = -.8;
+      setMessage("ЛАЗЕРНАЯ ПОЛОСА! СМЕСТИСЬ В БОК!", "#ff4b6b");
+    } else if (attackType === 2) {
+      spawnWave(19.5, phase === 3 ? 13.5 : 10.5, phase === 3 ? 22 : 16);
+      if (phase === 3) setTimeout(() => { if (mode === "boss") spawnWave(19.5, 13.5, 22); }, 900);
+      cycle = "active"; cycleT = 1.8; setMessage("ВОЛНА СОУСА! ЖМИ РЫВОК, КОГДА ОНА ДОЙДЁТ!", "#c77dff");
+    } else if (attackType === 3) {
+      spawnCircle(px, pz, 3.8, td); spawnCircle(px > 0 ? -7 : 7, 2, 4, td); spawnCircle(0, -5, 4, td);
+      setMessage("НЕСКОЛЬКО ЗОН! НАЙДИ ПРОСВЕТ!", "#ff9e44");
+    } else if (attackType === 4) {
+      for (let i = 0; i < (phase === 3 ? 11 : 8); i++) spawnCircle(THREE.MathUtils.clamp(px + (Math.random() - .5) * 18, -15, 15), THREE.MathUtils.clamp(pz + (Math.random() - .5) * 14, -9, 14), 2.3, td + i * .17);
+      setMessage("СОУСНЫЙ ДОЖДЬ! НЕ СТОЙ НА МЕСТЕ!", "#ff7a7a");
+    } else {
+      spawnBeam(-.6, 1); if (phase === 3) spawnBeam(.6, -1);
+      cycle = "active"; cycleT = 4.8; setMessage("ЛУЧ ВРАЩАЕТСЯ! КОГДА ОН ДОЙДЁТ ДО ТЕБЯ — ЖМИ РЫВОК (SHIFT / ПРОБЕЛ) И ПРОСКОЧИ СКВОЗЬ!", "#ff4b6b");
+    }
+  }
+  function resolveTele(t) {
+    scene.remove(t.group);
+    if (t.type === "circle") {
+      burst(new THREE.Vector3(t.x, .5, t.z), 0xff174f, 22, 8); sfx.boom(); shake = Math.max(shake, .2);
+      if (inTele(t)) damagePlayer(attackType === 4 ? 12 : phase === 3 ? 26 : 19);
+    } else {
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(t.width * .9, 1.1, t.length), new THREE.MeshBasicMaterial({ color: 0xff174f, transparent: true, opacity: .85 }));
+      bm.position.set(t.x, .6, t.z); scene.add(bm); sfx.boom(); particles.push({ mesh: bm, velocity: new THREE.Vector3(), life: .25, fadeOnly: true });
+      if (inTele(t)) damagePlayer(phase === 3 ? 24 : 17);
+    }
+  }
+  function updateBoss(dt, now) {
+    const time = now * .001;
+    boss.rotation.y = Math.sin(time * .45) * .14;
+    eyes.forEach(e => { e.material.emissiveIntensity = 1.4 + Math.sin(time * 5) * .7; });
+    planets.forEach((p, i) => { p.rotation.y += dt * (.22 + i * .1); });
+    boss.position.y = THREE.MathUtils.lerp(boss.position.y, cycle === "recover" ? -1.6 : Math.sin(time * 1.3) * .3, Math.min(1, dt * 6));
+    const ts = phase === 3 ? 2.25 : 2; boss.scale.lerp(new THREE.Vector3(ts, ts, ts), Math.min(1, dt * 2.5));
+
+    for (let i = tele.length - 1; i >= 0; i--) {
+      const t = tele[i]; t.elapsed += dt; const pr = Math.min(1, t.elapsed / t.duration);
+      if (t.type === "circle") { const s = Math.max(.05, pr * t.radius * 10); t.fill.scale.set(s, s, 1); } else t.fill.scale.x = Math.max(.05, pr * t.width * 10);
+      if (t.elapsed >= t.duration) { resolveTele(t); tele.splice(i, 1); }
+    }
+    for (let i = waves.length - 1; i >= 0; i--) {
+      const w = waves[i]; w.radius += w.speed * dt; w.mesh.scale.set(w.radius, w.radius, 1); w.mesh.material.opacity = Math.max(0, 1 - w.radius / w.maxR);
+      if (!w.hit && Math.abs(Math.hypot(player.position.x - w.x, player.position.z - w.z) - w.radius) < 1.2 && invincible <= 0) { w.hit = true; damagePlayer(w.dmg); }
+      if (w.radius >= w.maxR) { dispose(w.mesh); waves.splice(i, 1); }
+    }
+    for (let i = beams.length - 1; i >= 0; i--) {
+      const b = beams[i]; b.t += dt;
+      const active = b.t > .9;
+      if (active) { b.hum -= dt; if (b.hum <= 0) { b.hum = .12; sfx.hum(); } b.ry += b.speed * dt; b.mesh.rotation.y = b.ry; b.mesh.material.opacity = .85 + Math.sin(b.t * 30) * .1; b.mesh.scale.x = 1; }
+      else b.mesh.material.opacity = .15 + Math.abs(Math.sin(b.t * 14)) * .2;
+      if (active) {
+        const dx = player.position.x - b.mesh.position.x, dz = player.position.z - b.mesh.position.z, s = Math.sin(b.ry), c = Math.cos(b.ry);
+        const along = dx * s + dz * c, perp = Math.abs(dx * c - dz * s);
+        if (along > 0 && perp < 4.5 && !b.prompt) { b.prompt = true; setMessage("ЛУЧ РЯДОМ — ЖМИ РЫВОК СКВОЗЬ НЕГО!", "#ffcf4a"); }
+        if (perp > 7) b.prompt = false;
+        if (along > 0 && perp < 1.15 && invincible <= 0) damagePlayer(14);
+      }
+      if (b.t > 4.5) { dispose(b.mesh); beams.splice(i, 1); }
+    }
+
+    cycleT -= dt;
+    if (cycle === "idle") {
+      arms.forEach((a, i) => { a.rotation.x = Math.sin(time * 1.6 + i) * .08; });
+      if (cycleT <= 0) startBossAttack();
+    } else if (cycle === "telegraph") {
+      if (cycleT <= 0 && tele.length === 0) { cycle = "recover"; cycleT = phase === 3 ? .85 : 1.15; arms.forEach(a => { a.rotation.x = 0; }); setMessage("ОКНО ДЛЯ АТАКИ! БЕЙ БОССА!", "#00eaff"); }
+    } else if (cycle === "active") {
+      if (cycleT <= 0 && waves.length === 0 && beams.length === 0) { cycle = "recover"; cycleT = 1.1; setMessage("ОКНО ДЛЯ АТАКИ! БЕЙ БОССА!", "#00eaff"); }
+    } else if (cycle === "recover" && cycleT <= 0) {
+      cycle = "idle"; cycleT = phase === 3 ? .85 : phase === 2 ? 1.05 : 1.3; setMessage("БОСС ГОТОВИТ СЛЕДУЮЩИЙ ПРИЁМ...", "#d6cde8");
+    }
+  }
+
+  // ---- Игрок и камера ----
+  function updatePlayer(dt) {
+    const mv = new THREE.Vector3();
+    if (keys.KeyW || keys.ArrowUp) mv.z -= 1; if (keys.KeyS || keys.ArrowDown) mv.z += 1;
+    if (keys.KeyD || keys.ArrowRight) mv.x += 1; if (keys.KeyA || keys.ArrowLeft) mv.x -= 1;
+    if (dashT > 0) {
+      dashT -= dt; player.position.addScaledVector(dashDir, 36 * dt);
+      burst(player.position.clone().add(new THREE.Vector3(0, .9, 0)), 0x00eaff, 2, 1.5); player.rotation.y = Math.atan2(dashDir.x, dashDir.z);
+    } else if (mv.lengthSq() > 0) {
+      mv.normalize(); player.position.addScaledVector(mv, (mode === "delivery" ? 10.5 : 9.2) * dt); player.rotation.y = Math.atan2(mv.x, mv.z);
+      stepT -= dt; if (stepT <= 0) { sfx.step(); stepT = .28; }
+    }
+    player.position.y = 0;
+    if (mode === "delivery") {
+      player.position.x = THREE.MathUtils.clamp(player.position.x, -3.5, 3.5); player.position.z = THREE.MathUtils.clamp(player.position.z, -37.2, 12);
+      box.position.y = 1.28 + Math.sin(performance.now() * .01) * .05;
+    } else if (mode === "boss") {
+      const d = Math.hypot(player.position.x, player.position.z); if (d > 16.5) player.position.multiplyScalar(16.5 / d);
+      if (mouseDown) attack(); if (keys.KeyQ) throwPizza(); if (keys.KeyE) ultimate();
+      attackCD = Math.max(0, attackCD - dt); dashCD = Math.max(0, dashCD - dt); blastCD = Math.max(0, blastCD - dt); ultCD = Math.max(0, ultCD - dt); invincible = Math.max(0, invincible - dt);
+      const pe = energy; energy = Math.min(100, energy + dt * 6.5); if (Math.floor(pe) !== Math.floor(energy)) updateHUD();
+      $("cdQ").style.transform = `scaleY(${blastCD / CD_BLAST})`; $("cdE").style.transform = `scaleY(${ultCD / CD_ULT})`; $("cdShift").style.transform = `scaleY(${dashCD / CD_DASH})`;
+    }
+  }
+  function updateDelivery(dt) {
+    deliveryTime -= dt;
+    const late = deliveryTime < 0;
+    $("deliveryTimer").textContent = (late ? "+" : "") + "00:" + Math.abs(deliveryTime).toFixed(1).padStart(4, "0");
+    $("deliveryTimer").classList.toggle("late", late);
+    if (late) setCaption("КУРЬЕР", "#ff426f", "Чёрт, таймер уже в минусе! Быстрее!");
+    if (player.position.z <= -36.5) startTalk();
+  }
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]; p.life -= dt;
+      if (!p.fadeOnly) { p.velocity.y -= 9 * dt; p.mesh.position.addScaledVector(p.velocity, dt); }
+      p.mesh.material.opacity = Math.max(0, p.life * 2.2);
+      if (p.life <= 0) { dispose(p.mesh); particles.splice(i, 1); }
+    }
+  }
+  // ---- ФИНАЛЬНАЯ КАТСЦЕНА: ДУЭЛЬ КУРЬЕРА И БОГА СОУСА ----
+  const mkOrb = c => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.MeshBasicMaterial({ color: c })));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(1.6, 24, 16), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false })));
+    const l = new THREE.PointLight(c, 0, 45); g.add(l); g.userData.l = l; g.visible = false; scene.add(g); return g;
+  };
+  const orbB = mkOrb(0x2a8bff), orbR = mkOrb(0xff1a3c);
+  const fxRings = [], M = new THREE.Vector3(0, 7, -9), fcp = new THREE.Vector3(), fcl = new THREE.Vector3();
+  const CAMS = [[8, 3, -6], [-9, 2, -8], [0, 12, -3], [6, 20, -8], [-5, 1, -2]];
+  let finT = 0, finFlash = 0, nextSlash = 8, camIdx = 0, finStep = 0;
+  const rnd = () => Math.random();
+  function fxRing(pos, color) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 64), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    m.position.copy(pos); m.lookAt(camera.position); scene.add(m); fxRings.push({ m, l: 0 });
+  }
+  function slashFx() {
+    const a = rnd() * Math.PI * 2, r = 5 + rnd() * 4;
+    player.position.set(Math.cos(a) * r, rnd() * 4, -13 + Math.sin(a) * r * .6);
+    player.rotation.y = Math.atan2(-player.position.x, -18 - player.position.z);
+    const sl = new THREE.Mesh(new THREE.PlaneGeometry(26, .22), new THREE.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 1, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sl.position.set((rnd() - .5) * 6, 10 + rnd() * 10, -15); sl.rotation.z = (rnd() - .5) * 2.4; sl.rotation.y = (rnd() - .5) * 1.6; scene.add(sl);
+    particles.push({ mesh: sl, velocity: new THREE.Vector3(), life: .4, fadeOnly: true });
+    burst(new THREE.Vector3((rnd() - .5) * 6, 12 + rnd() * 8, -15), 0xff3355, 14, 9);
+    burst(player.position.clone().add(new THREE.Vector3(0, 1, 0)), 0x00eaff, 8, 5);
+    sfx.slash(); sfx.hitBoss(); shake = .7; finFlash = .35; boss.position.x = (rnd() - .5) * .8;
+  }
+  const FIN = [
+    [0, () => { setCaption("БОГ СОУСА", "#ff2a5f", "Невозможно... Я создал время!"); sfx.roar(); shake = 1.2; }],
+    [2.4, () => { setCaption("КУРЬЕР", "#ffbd65", "Время — твоё. А доставка — моя."); sfx.swell(); orbB.visible = orbR.visible = true; }],
+    [4.6, () => { setCaption("КУРЬЕР", "#00eaff", "Вся сила — в один удар!"); sfx.swell(); }],
+    [6.2, () => {
+      orbR.visible = false; orbB.children[0].material.color.setHex(0xffffff); orbB.children[1].material.color.setHex(0xb06bff); orbB.userData.l.color.setHex(0xb06bff);
+      finFlash = 1; shake = 2; sfx.shatter(); [0xb06bff, 0x00eaff, 0xff3355].forEach(c => fxRing(M, c)); setCaption("КУРЬЕР", "#fff", "ВСЁ ИЛИ НИЧЕГО!");
+    }],
+    [8.0, () => {
+      orbB.visible = false; finFlash = 1; shake = 2; sfx.ult(); sfx.roar(); [0xb06bff, 0x00eaff, 0xff3355].forEach(c => fxRing(M, c)); setCaption("КУРЬЕР", "#00eaff", "Доставка по высшему разряду!");
+    }],
+    [11.2, () => {
+      boss.position.x = 0; player.position.set(-4, 1, -12); player.rotation.y = -1.3; $("slashLine").classList.add("on");
+      finFlash = 1; sfx.slash(); sfx.slash(); shake = 1; setCaption("БОГ СОУСА", "#ff2a5f", "Три секунды... Я... опоздал...");
+    }],
+    [11.9, () => {
+      boss.visible = false; const bp = new THREE.Vector3(0, 14, -18);
+      [0xff164e, 0xffbd65, 0xffffff, 0x9b00ff].forEach(c => burst(bp, c, 60, 16)); fxRing(bp, 0xffffff);
+      sfx.shatter(); sfx.ult(); finFlash = 1; shake = 1.6; sfx.music("calm");
+    }],
+    [12.6, () => { setCaption("КУРЬЕР", "#ffbd65", "Заказ №0001 доставлен. Чаевые не нужны."); }],
+    [15, () => {
+      $("bars").classList.remove("on"); $("captionBox").style.display = "none"; $("captionBox").style.bottom = "60px"; endGame(true);
+    }]
+  ];
+  function startFinale() {
+    mode = "finale"; finT = 0; finStep = 0; nextSlash = 8; clearHazards(); sfx.music("boss3");
+    $("hud").style.display = "none"; $("bars").classList.add("on"); $("captionBox").style.display = "block"; $("captionBox").style.bottom = "14vh";
+    player.position.set(0, 0, -3); player.rotation.set(0, Math.PI, 0); sword.visible = true; swordLight.intensity = 25;
+    $("dodgeIndicator").style.opacity = "0"; slowmo = 1; slowmoT = 0; invincible = 99;
+  }
+  function resetFinale() {
+    finT = 0; finStep = 0; nextSlash = 8; finFlash = 0; orbB.visible = orbR.visible = false;
+    orbB.children[0].material.color.setHex(0x2a8bff); orbB.children[1].material.color.setHex(0x2a8bff); orbB.userData.l.color.setHex(0x2a8bff);
+    orbB.userData.l.intensity = orbR.userData.l.intensity = 0;
+    fxRings.forEach(r => dispose(r.m)); fxRings.length = 0;
+    boss.visible = false; boss.position.set(0, 0, -18); boss.rotation.set(0, 0, 0); swordLight.intensity = 6;
+    $("flash").style.opacity = 0; $("bars").classList.remove("on"); $("slashLine").classList.remove("on"); $("captionBox").style.bottom = "60px";
+  }
+  function updateFinale(dt) {
+    finT += dt; const t = finT;
+    while (finStep < FIN.length && t >= FIN[finStep][0]) FIN[finStep++][1]();
+    if (t < 2.4) boss.rotation.y = Math.sin(t * 9) * .03;
+    if (t >= 2.4 && t < 6.2) {
+      const k = Math.min(1, (t - 2.4) / 2.6), s = .15 + k * 1.3, e = t < 5 ? 0 : Math.pow((t - 5) / 1.2, 2);
+      orbB.position.lerpVectors(new THREE.Vector3(player.position.x + .8, 1.9, player.position.z - 1), M, e);
+      orbR.position.lerpVectors(new THREE.Vector3(0, 14, -15), M, e);
+      orbB.scale.setScalar(s); orbR.scale.setScalar(s); orbB.userData.l.intensity = orbR.userData.l.intensity = s * 40;
+    } else if (t >= 6.2 && t < 8) {
+      orbB.position.copy(M); orbB.scale.setScalar(1.5 + (t - 6.2) / 1.8 * 3.5 + Math.sin(t * 40) * .15); orbB.userData.l.intensity = 300;
+      if (rnd() < .3) shake = Math.max(shake, 1);
+    }
+    if (t >= nextSlash && t < 11) { nextSlash += .28; camIdx = (rnd() * CAMS.length) | 0; slashFx(); }
+    for (let i = fxRings.length - 1; i >= 0; i--) {
+      const r = fxRings[i]; r.l += dt; r.m.scale.setScalar(1 + r.l * 40); r.m.material.opacity = Math.max(0, 1 - r.l / 1.2);
+      if (r.l > 1.2) { dispose(r.m); fxRings.splice(i, 1); }
+    }
+    finFlash = Math.max(0, finFlash - dt * 2.5); $("flash").style.opacity = finFlash;
+    shake = Math.max(0, shake - dt * 2.2);
+  }
+  function finaleCam() {
+    const t = finT;
+    if (t < 2.4) { fcp.set(0, 22, -4); fcl.set(0, 24, -18); }
+    else if (t < 4.6) { fcp.set(-3, 1.4, 2); fcl.set(0, 2.6, -8); }
+    else if (t < 6.2) { fcp.set(0, 6, 8); fcl.set(0, 8, -12); }
+    else if (t < 8) { const a = t * 2.2; fcp.set(Math.cos(a) * 14, 4 + Math.sin(t * 3) * 2, -9 + Math.sin(a) * 14); fcl.copy(M); }
+    else if (t < 11.2) { const c = CAMS[camIdx]; fcp.set(c[0], c[1], c[2]); fcl.set(0, 13, -18); }
+    else { fcp.set(14, 8, -8); fcl.set(0, 12, -18); }
+    camera.position.copy(fcp);
+    if (shake > 0) { camera.position.x += (rnd() - .5) * shake * 1.4; camera.position.y += (rnd() - .5) * shake * 1.4; }
+    camera.lookAt(fcl);
+  }
+
+  function updateCamera(dt) {
+    let tp, lt;
+    if (mode === "finale") { finaleCam(); return; }
+    if (mode === "delivery") { tp = new THREE.Vector3(player.position.x * .65, 6.2, player.position.z + 9.5); lt = new THREE.Vector3(player.position.x * .4, 1.5, player.position.z - 10); }
+    else if (mode === "talk" || mode === "shattering") { tp = new THREE.Vector3(0, 3.2, player.position.z + 7); lt = new THREE.Vector3(0, 2.6, -38); }
+    else { tp = new THREE.Vector3(player.position.x * .75, 12.5, player.position.z + 18); lt = new THREE.Vector3(player.position.x * .35, 9.5, player.position.z - 10); }
+    camera.position.lerp(tp, Math.min(1, dt * 4));
+    if (shake > 0) { camera.position.x += (Math.random() - .5) * shake * 1.4; camera.position.y += (Math.random() - .5) * shake * 1.4; shake = Math.max(0, shake - dt * 2.2); }
+    camera.lookAt(lt);
+  }
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const raw = Math.min((now - last) / 1000, .04); last = now;
+    if (slowmoT > 0) { slowmoT -= raw; if (slowmoT <= 0) slowmo = 1; }
+    const dt = raw * slowmo;
+    stars.rotation.y += raw * .012; bgPlanets.forEach((p, i) => { p.rotation.y += raw * (.04 + i * .01); });
+    diskMat.uniforms.t.value = now * .001; disk.rotation.z = -.28 + Math.sin(now * .0002) * .03;
+    if (mode === "delivery") { updatePlayer(dt); updateDelivery(dt); }
+    else if (mode === "talk") updateTalk(raw);
+    else if (mode === "shattering") updateShattering(raw);
+    else if (mode === "finale") updateFinale(raw);
+    else if (mode === "boss") {
+      updatePlayer(dt); updateBoss(dt, now);
+      redLight.intensity = (phase === 3 ? 160 : 110) + Math.sin(now * .008) * 25;
+    }
+    pBody.position.y = 1 + Math.sin(now * .006) * .035; pGlow.material.emissiveIntensity = 1.1 + Math.sin(now * .01) * .45;
+    updateParticles(dt); updateShards(raw); updateCamera(raw);
+    renderer.render(scene, camera);
+  }
+
+  addEventListener("keydown", e => {
+    keys[e.code] = true;
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === "KeyM") sfx.toggleMute();
+    if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "Space") doDash();
+  });
+  addEventListener("keyup", e => { keys[e.code] = false; });
+  addEventListener("mousedown", e => { if (mode !== "boss") return; if (e.button === 0) mouseDown = true; if (e.button === 2) doDash(); });
+  addEventListener("mouseup", e => { if (e.button === 0) mouseDown = false; });
+  addEventListener("contextmenu", e => e.preventDefault());
+  addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+  $("again").addEventListener("click", resetToDelivery);
+
+  resetToDelivery(); last = performance.now(); requestAnimationFrame(animate);
+}
+})();
+</script>
+</body>
+</html>
